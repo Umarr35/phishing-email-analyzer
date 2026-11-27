@@ -224,9 +224,11 @@ def check_reputation(parsed):
         result = {"url": url, **lookups.virustotal("url", url)}
         url_results.append(result)
         if result["status"] == "found" and result["malicious"]:
-            findings.append(f"Link {url[:70]} flagged by {result['malicious']} VirusTotal vendor(s)")
+            findings.append({"code": "vt_link_malicious",
+                             "text": f"Link {url[:70]} flagged by {result['malicious']} VirusTotal vendor(s)"})
         elif result["status"] == "found" and result["suspicious"]:
-            findings.append(f"Link {url[:70]} marked suspicious by {result['suspicious']} VirusTotal vendor(s)")
+            findings.append({"code": "vt_link_suspicious",
+                             "text": f"Link {url[:70]} marked suspicious by {result['suspicious']} VirusTotal vendor(s)"})
     if len(urls) > MAX_URLS:
         notes.append(f"Looked up {MAX_URLS} of {len(urls)} links to stay within the free API limit")
 
@@ -235,7 +237,8 @@ def check_reputation(parsed):
         result = {"filename": att["filename"], **lookups.virustotal("file", att["sha256"])}
         file_results.append(result)
         if result["status"] == "found" and result["malicious"]:
-            findings.append(f"Attachment {att['filename']} flagged by {result['malicious']} VirusTotal vendor(s)")
+            findings.append({"code": "vt_attachment_malicious",
+                             "text": f"Attachment {att['filename']} flagged by {result['malicious']} VirusTotal vendor(s)"})
         elif result["status"] == "not_found":
             notes.append(f"Attachment {att['filename']} has never been seen by VirusTotal")
     if len(parsed["attachments"]) > MAX_FILES:
@@ -246,10 +249,11 @@ def check_reputation(parsed):
     if ip:
         ip_result = {"ip": ip, **lookups.abuseipdb(ip)}
         if ip_result["status"] == "found" and ip_result["score"] >= ABUSE_THRESHOLD:
-            findings.append(
-                f"Sending IP {ip} has an AbuseIPDB score of {ip_result['score']}% "
-                f"({ip_result['reports']} reports)"
-            )
+            findings.append({
+                "code": "abuse_ip_high",
+                "text": f"Sending IP {ip} has an AbuseIPDB score of {ip_result['score']}% "
+                        f"({ip_result['reports']} reports)",
+            })
     else:
         notes.append("No public sending IP found in the trusted Authentication-Results header")
 

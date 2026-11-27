@@ -72,26 +72,35 @@ def parse_auth_results(header):
 
 
 def auth_findings(auth):
-    """Return plain-English findings about anything that did not pass."""
+    """Return findings about anything that did not pass.
+
+    Each finding has a short code (used by scoring.py to give points)
+    and a plain-English text (shown to the analyst).
+    """
     findings = []
 
     if not auth["present"]:
-        findings.append("No trusted Authentication-Results header, so authentication is unknown")
+        findings.append({"code": "no_auth_header",
+                         "text": "No trusted Authentication-Results header, so authentication is unknown"})
         return findings
 
     if auth["dmarc"] == "fail":
-        findings.append(f"DMARC failed for {auth['dmarc_from'] or 'the From domain'}")
+        findings.append({"code": "dmarc_fail",
+                         "text": f"DMARC failed for {auth['dmarc_from'] or 'the From domain'}"})
     elif auth["dmarc"] in ("none", "missing"):
-        findings.append("No DMARC result, so the From domain may not be protected against spoofing")
+        findings.append({"code": "no_dmarc",
+                         "text": "No DMARC result, so the From domain may not be protected against spoofing"})
 
     if auth["spf"] in ("fail", "softfail"):
-        findings.append(f"SPF {auth['spf']} for {auth['spf_domain'] or 'the sending domain'}")
+        findings.append({"code": f"spf_{auth['spf']}",  # spf_fail or spf_softfail
+                         "text": f"SPF {auth['spf']} for {auth['spf_domain'] or 'the sending domain'}"})
     elif auth["spf"] in ("none", "missing"):
-        findings.append("No SPF result")
+        findings.append({"code": "no_spf", "text": "No SPF result"})
 
     if auth["dkim"] == "fail":
-        findings.append("DKIM signature failed, so the message may have been altered")
+        findings.append({"code": "dkim_fail",
+                         "text": "DKIM signature failed, so the message may have been altered"})
     elif auth["dkim"] in ("none", "missing"):
-        findings.append("Email is not DKIM-signed")
+        findings.append({"code": "no_dkim", "text": "Email is not DKIM-signed"})
 
     return findings

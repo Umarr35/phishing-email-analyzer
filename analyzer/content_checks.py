@@ -1,4 +1,7 @@
-"""Check links and wording for common phishing signs. Links are never visited."""
+"""Check links, wording and attachment names for common phishing signs.
+
+Links are never visited and attachments are never opened.
+"""
 
 import ipaddress
 import re
@@ -30,6 +33,16 @@ DOMAIN_TEXT_RE = re.compile(
     re.IGNORECASE,
 )
 TAG_RE = re.compile(r"<[^>]+>")
+
+# File types that run code when opened. Real invoices and statements are
+# almost never sent like this.
+RISKY_EXTENSIONS = {
+    "exe", "scr", "com", "pif", "bat", "cmd", "msi", "js", "jse", "vbs",
+    "vbe", "wsf", "hta", "ps1", "jar", "lnk", "iso", "img",
+}
+
+# Harmless-looking types attackers put in front of a risky one: invoice.pdf.exe
+DECOY_EXTENSIONS = {"pdf", "doc", "docx", "xls", "xlsx", "txt", "jpg", "png", "zip"}
 
 
 def _host(url):
@@ -88,21 +101,26 @@ def check_links(links):
     findings = []
     if mismatched:
         shown, real = mismatched[0]
-        findings.append(
-            f"{len(mismatched)} link(s) show one address but go to another "
-            f"(e.g. text '{shown}' goes to {real})"
-        )
+        findings.append({
+            "code": "link_text_mismatch",
+            "text": f"{len(mismatched)} link(s) show one address but go to another "
+                    f"(e.g. text '{shown}' goes to {real})",
+        })
     if at_tricks:
-        findings.append(
-            f"{len(at_tricks)} link(s) use the '@' trick to hide the real "
-            f"destination (e.g. goes to {at_tricks[0][1]})"
-        )
+        findings.append({
+            "code": "link_at_trick",
+            "text": f"{len(at_tricks)} link(s) use the '@' trick to hide the real "
+                    f"destination (e.g. goes to {at_tricks[0][1]})",
+        })
     if ip_links:
-        findings.append(f"{len(ip_links)} link(s) use a raw IP address (e.g. {ip_links[0]})")
+        findings.append({"code": "link_raw_ip",
+                         "text": f"{len(ip_links)} link(s) use a raw IP address (e.g. {ip_links[0]})"})
     if shortened:
-        findings.append(f"{len(shortened)} link(s) use a URL shortener (e.g. {shortened[0]})")
+        findings.append({"code": "link_shortener",
+                         "text": f"{len(shortened)} link(s) use a URL shortener (e.g. {shortened[0]})"})
     for host, (brand, reason) in lookalikes:
-        findings.append(f"Link domain {host} resembles {brand}: it {reason}")
+        findings.append({"code": "link_lookalike",
+                         "text": f"Link domain {host} resembles {brand}: it {reason}"})
 
     return {"link_count": len(links), "findings": findings}
 
@@ -119,8 +137,28 @@ def check_wording(subject, body):
 
     findings = []
     if subject_hits:
-        findings.append(f"Subject uses urgent wording: {', '.join(subject_hits)}")
+        findings.append({"code": "urgent_subject",
+                         "text": f"Subject uses urgent wording: {', '.join(subject_hits)}"})
     if body_hits:
-        findings.append(f"Body uses pressure wording: {', '.join(body_hits[:5])}")
+        findings.append({"code": "pressure_body",
+                         "text": f"Body uses pressure wording: {', '.join(body_hits[:5])}"})
 
     return {"subject_phrases": subject_hits, "body_phrases": body_hits, "findings": findings}
+
+
+def check_attachments(attachments):
+    """Flag attachments whose file type runs code. Only the name is read.
+
+    `attachments` comes from parser.extract_attachments.
+    """
+    findings = []
+    for att in attachments:
+        parts = att["filename"].lower().strip().split(".")
+        if len(parts) < 2 or parts[-1] not in RISKY_EXTENSIONS:
+            continue
+        text = f"Attachment {att['filename']} is a .{parts[-1]} file, which runs code when opened"
+        if len(parts) >= 3 and parts[-2] in DECOY_EXTENSIONS:
+            text += f", disguised as a .{parts[-2]}"
+        findings.append({"code": "risky_attachment", "text": text})
+
+    return {"findings": findings}

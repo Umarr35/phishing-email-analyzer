@@ -106,20 +106,22 @@ def check_sender(parsed):
     findings = []
 
     if from_domain is None:
-        findings.append("From address is missing or malformed")
+        findings.append({"code": "from_missing", "text": "From address is missing or malformed"})
     else:
         from_org = registrable_domain(from_domain)
 
         if reply_domain and registrable_domain(reply_domain) != from_org:
-            findings.append(
-                f"Reply-To domain ({reply_domain}) does not match the From domain ({from_domain})"
-            )
+            findings.append({
+                "code": "reply_to_mismatch",
+                "text": f"Reply-To domain ({reply_domain}) does not match the From domain ({from_domain})",
+            })
 
         if return_domain and registrable_domain(return_domain) != from_org:
-            findings.append(
-                f"Return-Path domain ({return_domain}) differs from the From domain "
-                f"({from_domain}); common with email services, so a weak signal on its own"
-            )
+            findings.append({
+                "code": "return_path_mismatch",
+                "text": f"Return-Path domain ({return_domain}) differs from the From domain "
+                        f"({from_domain}); common with email services, so a weak signal on its own",
+            })
 
     checked = set()
     for label, domain in (("From", from_domain), ("Reply-To", reply_domain),
@@ -129,7 +131,8 @@ def check_sender(parsed):
         checked.add(domain)
         hit = check_lookalike(domain)
         if hit:
-            findings.append(f"{label} domain {domain} resembles {hit[0]}: it {hit[1]}")
+            findings.append({"code": "sender_lookalike",
+                             "text": f"{label} domain {domain} resembles {hit[0]}: it {hit[1]}"})
 
     return {
         "from_domain": from_domain,
