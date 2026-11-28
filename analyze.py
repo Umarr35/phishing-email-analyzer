@@ -5,6 +5,7 @@ Usage:
     python analyze.py email1.eml email2.eml
     python analyze.py C:\\path\\to\\folder        (every .eml in the folder)
     python analyze.py email.eml --offline       (skip VirusTotal and AbuseIPDB)
+    python analyze.py email.eml --report report.html   (also save an HTML report)
 """
 
 import argparse
@@ -15,7 +16,7 @@ from analyzer.auth_checks import auth_findings, parse_auth_results
 from analyzer.content_checks import check_attachments, check_links, check_wording
 from analyzer.parser import parse_email
 from analyzer.reputation import check_reputation
-from analyzer.report import format_summary, format_terminal
+from analyzer.report import format_html, format_summary, format_terminal
 from analyzer.scoring import score_email
 from analyzer.sender_checks import check_sender
 
@@ -72,6 +73,8 @@ def main():
     parser.add_argument("paths", nargs="+", help=".eml file(s) or folder(s) to analyse")
     parser.add_argument("--offline", action="store_true",
                         help="skip VirusTotal and AbuseIPDB lookups")
+    parser.add_argument("--report", metavar="FILE",
+                        help="also save an HTML report, e.g. report.html")
     args = parser.parse_args()
 
     # Never crash on an unusual character in a subject line.
@@ -101,6 +104,12 @@ def main():
 
     if len(results) > 1:
         print(format_summary(results))
+
+    if args.report and results:
+        report_path = Path(args.report)
+        report_path.write_text(format_html(results), encoding="utf-8")
+        print(f"\nHTML report saved to {report_path.resolve()}")
+
     return 1 if failed else 0
 
 
