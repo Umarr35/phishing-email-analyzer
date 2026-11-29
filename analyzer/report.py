@@ -142,9 +142,9 @@ HTML_PAGE = """<!DOCTYPE html>
   .HIGH {{ background: #c62828; }} .MEDIUM {{ background: #ef6c00; }} .LOW {{ background: #2e7d32; }}
   table {{ border-collapse: collapse; width: 100%; font-size: 14px; }}
   td, th {{ text-align: left; padding: 5px 8px; border-bottom: 1px solid #eef2f6;
-           vertical-align: top; word-break: break-all; }}
+           vertical-align: top; overflow-wrap: anywhere; }}
   th {{ width: 130px; color: #52606d; font-weight: 600; }}
-  .points {{ width: 50px; font-weight: bold; word-break: normal; }}
+  .points {{ width: 50px; font-weight: bold; overflow-wrap: normal; }}
   .muted {{ color: #7b8794; font-size: 13px; }}
   .action {{ font-weight: 600; }}
 </style>
@@ -243,4 +243,4 @@ def format_html(results):
         summary=summary,
         emails="\n".join(_email_html(r) for r in results),
         disclaimer=html.escape(DISCLAIMER),
-    )
+    ) 

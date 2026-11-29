@@ -1,0 +1,58 @@
+Received: from mail.paypa1-support.example (mail.paypa1-support.example
+ [192.0.2.25]) by mx.google.com with ESMTPS id demo; Mon, 1 Dec 2026 09:14:02
+ -0800 (PST)
+Authentication-Results: mx.google.com; dkim=none; spf=fail (google.com: domain
+ of bounce@paypa1-support.example does not designate 192.0.2.25 as permitted
+ sender) smtp.mailfrom=bounce@paypa1-support.example; dmarc=fail (p=REJECT
+ sp=REJECT dis=QUARANTINE) header.from=paypa1-support.example
+Return-Path: <bounce@paypa1-support.example>
+From: PayPal Support <alert@paypa1-support.example>
+Reply-To: help@secure-mailbox.example
+To: customer@example.com
+Subject: URGENT: Your account has been suspended
+Date: Tue, 01 Dec 2026 17:14:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============8884432087921400412=="
+
+--===============8884432087921400412==
+Content-Type: multipart/alternative;
+ boundary="===============5378344765403303644=="
+
+--===============5378344765403303644==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Dear customer,
+
+We noticed unusual activity on your account. Your account has been suspended.
+Verify your account within 24 hours or it will be permanently closed.
+
+Verify now: http://paypa1-support.example/verify
+
+PayPal Security Team
+
+--===============5378344765403303644==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>Dear customer,</p>
+<p>We noticed <b>unusual activity</b> on your account. Your account has been =
+suspended.</p>
+<p>Verify your account within 24 hours or it will be permanently closed.</p>
+<p><a href=3D"http://paypa1-support.example/verify">https://www.paypal.com/ve=
+rify</a></p>
+<p>PayPal Security Team</p></body></html>
+
+--===============5378344765403303644==--
+
+--===============8884432087921400412==
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invoice.pdf.exe"
+MIME-Version: 1.0
+
+VGhpcyBpcyBhIGhhcm1sZXNzIHRleHQgZmlsZSB1c2VkIHRvIGRlbW9uc3RyYXRlIHRoZSByaXNr
+eSBhdHRhY2htZW50IGNoZWNrLiBJdCBpcyBub3QgYSBwcm9ncmFtLgo=
+
+--===============8884432087921400412==--

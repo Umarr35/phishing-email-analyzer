@@ -7,8 +7,8 @@ The folder an email is in is its label:
 "Flagged" means a MEDIUM or HIGH verdict.
 
 Usage:
-    python evaluate.py C:\\Users\\asus\\Documents\\test-set --offline
-    python evaluate.py C:\\Users\\asus\\Documents\\test-set --label baseline
+    python evaluate.py path\\to\\test-set --offline
+    python evaluate.py path\\to\\test-set --label baseline
 """
 
 import argparse

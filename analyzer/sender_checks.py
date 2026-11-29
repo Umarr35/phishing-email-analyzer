@@ -202,10 +202,13 @@ def check_sender(parsed):
 
     brand = check_display_name(parsed.get("from"))
     if brand:
+        # Show the brand exactly as the email spelled it, e.g. "PayPal".
+        display_name = parseaddr(parsed.get("from") or "")[0]
+        shown = re.search(rf"\b{re.escape(brand)}\b", display_name, re.IGNORECASE).group(0)
         findings.append({
             "code": "display_name_impersonation",
-            "text": f"Display name claims to be '{brand.title()}' but the address is "
-                    f"from {from_domain}, which is not one of {brand.title()}'s domains",
+            "text": f"Display name claims to be '{shown}' but the address is "
+                    f"from {from_domain}, which is not one of {shown}'s domains",
         })
 
     checked = set()
