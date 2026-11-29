@@ -3,7 +3,8 @@
 import re
 
 # One clause looks like: "dkim=pass header.i=@glassdoor.com header.s=s1"
-RESULT_RE = re.compile(r"^\s*(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
+# compauth is Microsoft's own overall verdict on whether the sender is genuine.
+RESULT_RE = re.compile(r"^\s*(spf|dkim|dmarc|compauth)\s*=\s*([a-z]+)", re.IGNORECASE)
 COMMENT_RE = re.compile(r"\([^)]*\)")
 PROPERTY_RE = re.compile(r"([a-z]+\.[a-z-]+)=(\S+)", re.IGNORECASE)
 POLICY_RE = re.compile(r"\bp=([a-z]+)", re.IGNORECASE)
@@ -29,6 +30,7 @@ def parse_auth_results(header):
         "dmarc": "missing",
         "dmarc_policy": None,
         "dmarc_from": None,
+        "compauth": None,  # Microsoft only
     }
     if not header:
         return auth
@@ -36,8 +38,9 @@ def parse_auth_results(header):
     # Long headers are split over several lines; join them into one line.
     text = " ".join(header.split())
 
-    # The first clause is the server name (mx.google.com), so skip it.
-    for clause in text.split(";")[1:]:
+    # Gmail starts with its server name (mx.google.com); Microsoft starts straight
+    # with "spf=...". The server name never matches RESULT_RE, so check every clause.
+    for clause in text.split(";"):
         match = RESULT_RE.match(clause)
         if not match:
             continue
@@ -60,6 +63,9 @@ def parse_auth_results(header):
             auth["dmarc_from"] = _domain(props.get("header.from"))
             policy = POLICY_RE.search(comments)
             auth["dmarc_policy"] = policy.group(1).upper() if policy else None
+
+        elif method == "compauth":
+            auth["compauth"] = value
 
     # An email can carry several DKIM signatures. It passes if any one passes.
     results = [sig["result"] for sig in auth["dkim_signatures"]]
@@ -87,7 +93,8 @@ def auth_findings(auth):
     if auth["dmarc"] == "fail":
         findings.append({"code": "dmarc_fail",
                          "text": f"DMARC failed for {auth['dmarc_from'] or 'the From domain'}"})
-    elif auth["dmarc"] in ("none", "missing"):
+    # "bestguesspass" is Microsoft's way of saying the domain has no DMARC record.
+    elif auth["dmarc"] in ("none", "missing", "bestguesspass"):
         findings.append({"code": "no_dmarc",
                          "text": "No DMARC result, so the From domain may not be protected against spoofing"})
 
@@ -102,5 +109,9 @@ def auth_findings(auth):
                          "text": "DKIM signature failed, so the message may have been altered"})
     elif auth["dkim"] in ("none", "missing"):
         findings.append({"code": "no_dkim", "text": "Email is not DKIM-signed"})
+
+    if auth["compauth"] == "fail":
+        findings.append({"code": "compauth_fail",
+                         "text": "Microsoft could not confirm the sender is allowed to use the From domain (compauth=fail)"})
 
     return findings

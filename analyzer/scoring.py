@@ -13,6 +13,7 @@ POINTS = {
     "dkim_fail": 15,
     "no_dmarc": 10,
     "no_auth_header": 10,
+    "compauth_fail": 15,
     "no_spf": 5,
     "no_dkim": 5,
     # Sender

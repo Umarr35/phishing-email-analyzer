@@ -7,8 +7,12 @@ from email.parser import BytesParser
 from html.parser import HTMLParser
 from pathlib import Path
 
-# Only trust Authentication-Results added by our own mail provider.
+# Only trust Authentication-Results added by the analyst's own mail provider.
 TRUSTED_AUTHSERV_ID = "mx.google.com"
+
+# Microsoft 365 / Outlook writes its header without a server name, so we
+# recognise it by Microsoft's own server in the top Received header instead.
+MICROSOFT_RECEIVER_RE = re.compile(r"\bby\s+\S+\.(?:prod|protection)\.outlook\.com\b", re.IGNORECASE)
 
 # Finds http/https URLs in plain text.
 URL_PATTERN = re.compile(r"https?://[^\s<>\"')\]]+", re.IGNORECASE)
@@ -21,14 +25,24 @@ def load_email(path):
 
 
 def get_trusted_auth_results(msg):
-    """Return the first Authentication-Results header written by Gmail.
+    """Return the Authentication-Results header written by Gmail or Microsoft 365.
 
-    Gmail adds its header at the top, so the first match is Gmail's.
-    A sender can insert a fake one lower down, so we never use later matches.
+    Each mail server adds its headers ON TOP of the ones already there, so the
+    receiving provider's header is the top one. A sender can insert a fake one,
+    but it always ends up lower down, so we never use later matches.
     """
-    for header in msg.get_all("Authentication-Results", []):
-        if str(header).strip().lower().startswith(TRUSTED_AUTHSERV_ID):
-            return str(header)
+    headers = [str(h) for h in msg.get_all("Authentication-Results", [])]
+
+    # Gmail: the header starts with Gmail's server name.
+    for header in headers:
+        if header.strip().lower().startswith(TRUSTED_AUTHSERV_ID):
+            return header
+
+    # Microsoft 365: only if Microsoft received the email (top Received header),
+    # and only the top Authentication-Results header.
+    received = msg.get_all("Received", [])
+    if headers and received and MICROSOFT_RECEIVER_RE.search(" ".join(str(received[0]).split())):
+        return headers[0]
     return None
 
 
