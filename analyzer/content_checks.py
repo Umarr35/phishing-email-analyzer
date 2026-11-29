@@ -119,7 +119,7 @@ def check_links(links):
         findings.append({"code": "link_shortener",
                          "text": f"{len(shortened)} link(s) use a URL shortener (e.g. {shortened[0]})"})
     for host, (brand, reason) in lookalikes:
-        findings.append({"code": "link_lookalike",
+        findings.append({"code": "link_lookalike", "brand": brand,
                          "text": f"Link domain {host} resembles {brand}: it {reason}"})
 
     return {"link_count": len(links), "findings": findings}
@@ -162,3 +162,27 @@ def check_attachments(attachments):
         findings.append({"code": "risky_attachment", "text": text})
 
     return {"findings": findings}
+
+
+def adjust_for_verified_brand(findings, auth):
+    """Lower lookalike-link points when the brand itself verifiably sent the email.
+
+    If DMARC passed for adib.ae, ADIB's own servers sent the email, so a link to
+    a similar-looking domain is most likely ADIB's own extra domain, not a trap.
+    It keeps a few points and stays visible, because a hacked account is possible.
+    """
+    if auth.get("dmarc") != "pass" or not auth.get("dmarc_from"):
+        return findings
+    verified_org = registrable_domain(auth["dmarc_from"])
+
+    adjusted = []
+    for finding in findings:
+        if finding["code"] == "link_lookalike" and finding.get("brand") == verified_org:
+            finding = {
+                "code": "link_lookalike_verified_sender",
+                "brand": finding["brand"],
+                "text": finding["text"] + f" (but the email passed DMARC for {verified_org}, "
+                                          "so it is probably the brand's own domain)",
+            }
+        adjusted.append(finding)
+    return adjusted

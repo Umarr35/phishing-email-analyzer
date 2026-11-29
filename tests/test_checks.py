@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 
 import analyze
-from analyzer.content_checks import check_attachments
+from analyzer.content_checks import adjust_for_verified_brand, check_attachments
 from analyzer.report import format_html
-from analyzer.sender_checks import check_lookalike
+from analyzer.sender_checks import check_display_name, check_lookalike, from_is_malformed
 
 EICAR_SHA256 = "275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f"
 
@@ -46,6 +46,59 @@ class LookalikeTests(unittest.TestCase):
 
     def test_unrelated_domain_is_fine(self):
         self.assertIsNone(check_lookalike("glassdoor.com"))
+
+
+class DisplayNameTests(unittest.TestCase):
+
+    def test_brand_name_on_unrelated_domain_is_flagged(self):
+        self.assertEqual(check_display_name("Netflix <news@linden.tangoo.example>"), "netflix")
+
+    def test_brand_name_on_its_real_domain_is_fine(self):
+        self.assertIsNone(check_display_name("Netflix <info@members.netflix.com>"))
+        self.assertIsNone(check_display_name('"Sameen (via Google Docs)" <drive-shares@google.com>'))
+
+    def test_brand_must_be_a_whole_word(self):
+        self.assertIsNone(check_display_name("Study Groups <hello@groups.example>"))
+
+    def test_no_display_name_is_fine(self):
+        self.assertIsNone(check_display_name("someone@example.com"))
+
+
+class MalformedFromTests(unittest.TestCase):
+
+    def test_comma_instead_of_dot_is_malformed(self):
+        self.assertTrue(from_is_malformed("QVC Support <reward@fakepromos123,com>"))
+
+    def test_domain_without_a_dot_is_malformed(self):
+        self.assertTrue(from_is_malformed("Support <reward@fakepromos123>"))
+
+    def test_two_addresses_is_malformed(self):
+        self.assertTrue(from_is_malformed("a@example.com, b@example.com"))
+
+    def test_normal_addresses_are_fine(self):
+        self.assertFalse(from_is_malformed("Google <no-reply@accounts.google.com>"))
+        self.assertFalse(from_is_malformed('"Smith, John" <john@example.com>'))
+
+
+class VerifiedBrandTests(unittest.TestCase):
+
+    LOOKALIKE = {"code": "link_lookalike", "brand": "adib.ae",
+                 "text": "Link domain adibm.com resembles adib.ae"}
+
+    def test_lookalike_lowered_when_dmarc_passed_for_that_brand(self):
+        auth = {"dmarc": "pass", "dmarc_from": "statement.adib.ae"}
+        result = adjust_for_verified_brand([self.LOOKALIKE], auth)
+        self.assertEqual(result[0]["code"], "link_lookalike_verified_sender")
+
+    def test_lookalike_kept_when_dmarc_did_not_pass(self):
+        auth = {"dmarc": "fail", "dmarc_from": "statement.adib.ae"}
+        result = adjust_for_verified_brand([self.LOOKALIKE], auth)
+        self.assertEqual(result[0]["code"], "link_lookalike")
+
+    def test_lookalike_kept_when_a_different_domain_passed_dmarc(self):
+        auth = {"dmarc": "pass", "dmarc_from": "attacker.example"}
+        result = adjust_for_verified_brand([self.LOOKALIKE], auth)
+        self.assertEqual(result[0]["code"], "link_lookalike")
 
 
 class AttachmentTests(unittest.TestCase):

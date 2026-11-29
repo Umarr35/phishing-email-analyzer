@@ -18,11 +18,13 @@ POINTS = {
     "no_dkim": 5,
     # Sender
     "sender_lookalike": 30,
+    "display_name_impersonation": 25,
     "reply_to_mismatch": 20,
     "from_missing": 15,
     "return_path_mismatch": 5,
     # Links, wording and attachment names
     "link_lookalike": 25,
+    "link_lookalike_verified_sender": 5,
     "link_at_trick": 20,
     "link_text_mismatch": 15,
     "link_raw_ip": 15,

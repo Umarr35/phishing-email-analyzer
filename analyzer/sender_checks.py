@@ -11,6 +11,45 @@ PROTECTED_DOMAINS = [
     "dhl.com", "fedex.com", "adib.ae", "emiratesnbd.com",
 ]
 
+# Brands that phishing emails often pretend to be, and the real domains each
+# one sends from. Used to catch a brand name in the display name ("Netflix")
+# sitting on top of an unrelated address. The list is general on purpose:
+# well-known tech, finance, delivery and crypto brands, not just the test set.
+BRAND_DOMAINS = {
+    "paypal": ["paypal.com"],
+    "microsoft": ["microsoft.com", "office.com", "outlook.com", "live.com", "microsoftonline.com"],
+    "office 365": ["microsoft.com", "office.com"],
+    "outlook": ["microsoft.com", "outlook.com"],
+    "google": ["google.com", "gmail.com", "youtube.com"],
+    "apple": ["apple.com", "icloud.com"],
+    "icloud": ["apple.com", "icloud.com"],
+    "amazon": ["amazon.com", "amazon.ae", "amazon.co.uk", "amazonaws.com"],
+    "netflix": ["netflix.com"],
+    "spotify": ["spotify.com"],
+    "facebook": ["facebook.com", "facebookmail.com", "meta.com"],
+    "instagram": ["instagram.com", "facebookmail.com"],
+    "whatsapp": ["whatsapp.com"],
+    "linkedin": ["linkedin.com"],
+    "dhl": ["dhl.com"],
+    "fedex": ["fedex.com"],
+    "ups": ["ups.com"],
+    "usps": ["usps.com"],
+    "aramex": ["aramex.com"],
+    "adib": ["adib.ae", "adib.com"],
+    "emirates nbd": ["emiratesnbd.com"],
+    "mashreq": ["mashreqbank.com", "mashreq.com"],
+    "coinbase": ["coinbase.com"],
+    "binance": ["binance.com"],
+    "metamask": ["metamask.io"],
+    "ledger": ["ledger.com"],
+    "trust wallet": ["trustwallet.com"],
+    "exodus": ["exodus.com", "exodus.io"],
+    "ripple": ["ripple.com"],
+    "kraken": ["kraken.com"],
+    "mcafee": ["mcafee.com"],
+    "norton": ["norton.com", "nortonlifelock.com"],
+}
+
 # Characters attackers swap in to fool the eye.
 HOMOGLYPHS = [("rn", "m"), ("vv", "w"), ("0", "o"), ("1", "l"), ("3", "e"), ("5", "s")]
 
@@ -24,6 +63,25 @@ def domain_of(header_value):
     if "@" not in address:
         return None
     return address.rsplit("@", 1)[1].strip().lower()
+
+
+def from_is_malformed(header_value):
+    """True if the From header is broken, checked by our own rules.
+
+    Newer Python versions reject broken addresses like
+    "<reward@fakepromos123,com>" but older ones (3.11.0) quietly accept them.
+    These rules give the same answer on every Python version.
+    """
+    _, address = parseaddr(header_value or "")
+    if address.count("@") != 1:
+        return True
+    domain = address.rsplit("@", 1)[1]
+    if "." not in domain or domain.startswith(".") or domain.endswith("."):
+        return True
+    # Outside a quoted display name, a comma means more than one address
+    # (or a typo-style trick like "fakepromos123,com").
+    unquoted = re.sub(r'"[^"]*"', "", header_value or "")
+    return "," in unquoted
 
 
 def registrable_domain(domain):
@@ -95,12 +153,31 @@ def check_lookalike(domain):
     return None
 
 
+def check_display_name(header_value):
+    """Return the brand if the display name claims one the address doesn't belong to.
+
+    "Netflix <news@linden.tangoo.shop>" -> "Netflix" (the brand, wrong domain)
+    "Netflix <info@members.netflix.com>" -> None (really Netflix)
+    """
+    name, address = parseaddr(header_value or "")
+    if not name or "@" not in address:
+        return None
+    sender_org = registrable_domain(address.rsplit("@", 1)[1])
+    lowered = name.lower()
+
+    for brand, domains in BRAND_DOMAINS.items():
+        # \b means "word edge", so "ups" doesn't match "groups".
+        if re.search(rf"\b{re.escape(brand)}\b", lowered) and sender_org not in domains:
+            return brand
+    return None
+
+
 def check_sender(parsed):
     """Compare From, Reply-To and Return-Path, and look for lookalike domains.
 
     `parsed` is the dictionary returned by parser.parse_email.
     """
-    from_domain = domain_of(parsed.get("from"))
+    from_domain = None if from_is_malformed(parsed.get("from")) else domain_of(parsed.get("from"))
     reply_domain = domain_of(parsed.get("reply_to"))
     return_domain = domain_of(parsed.get("return_path"))
     findings = []
@@ -122,6 +199,14 @@ def check_sender(parsed):
                 "text": f"Return-Path domain ({return_domain}) differs from the From domain "
                         f"({from_domain}); common with email services, so a weak signal on its own",
             })
+
+    brand = check_display_name(parsed.get("from"))
+    if brand:
+        findings.append({
+            "code": "display_name_impersonation",
+            "text": f"Display name claims to be '{brand.title()}' but the address is "
+                    f"from {from_domain}, which is not one of {brand.title()}'s domains",
+        })
 
     checked = set()
     for label, domain in (("From", from_domain), ("Reply-To", reply_domain),

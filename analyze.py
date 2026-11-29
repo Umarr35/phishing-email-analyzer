@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 from analyzer.auth_checks import auth_findings, parse_auth_results
-from analyzer.content_checks import check_attachments, check_links, check_wording
+from analyzer.content_checks import (adjust_for_verified_brand, check_attachments,
+                                     check_links, check_wording)
 from analyzer.parser import parse_email
 from analyzer.reputation import check_reputation
 from analyzer.report import format_html, format_summary, format_terminal
@@ -44,6 +45,7 @@ def analyse_parsed(parsed, use_reputation=True):
     else:
         notes.append("Reputation lookups turned off (--offline)")
 
+    findings = adjust_for_verified_brand(findings, auth)
     result = score_email(findings, notes)
     result.update({"parsed": parsed, "auth": auth, "reputation": reputation})
     return result
