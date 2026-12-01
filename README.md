@@ -4,6 +4,14 @@ A Python command-line tool that triages a suspicious email (`.eml` file) the way
 
 It never visits a link and never opens an attachment. Attachments are only hashed.
 
+## Demo Video
+
+
+
+https://github.com/user-attachments/assets/251b4e8c-3a6f-4d56-9295-e32fec62535c
+
+
+
 ![Terminal output for a fake PayPal phishing email](docs/terminal-output.png)
 
 ## Why I built it
